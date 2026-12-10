@@ -12,7 +12,33 @@ Steam 공개 리뷰와 패치 노트를 분석하고, 근거가 포함된 운영
 
 ## Status
 
-**Planning only.** 이 묶음은 개발 시작용 문서이며, 애플리케이션 소스·실행 결과·API 키는 포함되어 있지 않습니다. 현재 목표는 Week 1입니다.
+**Week 1 · W1-02.** FastAPI 서버의 `GET /healthz`와 기본 검증 도구를 로컬에서 실행할 수 있습니다. 검증 결과는 [진행 기록](docs/PROGRESS.md)에 있습니다.
+
+## 로컬 실행
+
+[uv 설치 안내](https://docs.astral.sh/uv/getting-started/installation/)에 따라 uv를 설치한 뒤 저장소 루트에서 실행합니다. `.python-version`에 맞춰 Python 3.12를 설치하고, `uv.lock`에 기록된 의존성을 사용합니다.
+
+```sh
+cd apps/api
+uv python install
+uv sync --locked
+uv run --locked uvicorn gameops.api.main:create_app --factory --host 127.0.0.1 --port 8000
+```
+
+별도 터미널에서 `curl --fail http://127.0.0.1:8000/healthz`를 실행하면 HTTP 200과 `{"status":"ok"}`가 반환됩니다.
+
+OpenAPI의 서비스 제목은 `GAMEOPS_APP_NAME`으로 설정할 수 있고, 기본값은 `GameOps AI`입니다. 환경 파일을 사용하려면 처음 한 번 저장소 루트의 `.env.example`을 `.env`로 복사한 후 값을 수정합니다. 저장소 루트에서 `uv run --project apps/api --locked --env-file .env uvicorn gameops.api.main:create_app --factory --host 127.0.0.1 --port 8000`으로 실행하면 `.env`가 로드됩니다.
+
+## 로컬 검증
+
+`apps/api`에서 GitHub Actions와 같은 명령을 실행합니다.
+
+```sh
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+uv run --locked mypy
+uv run --locked pytest
+```
 
 ## Getting started with Codex
 

@@ -1,6 +1,24 @@
 # Progress log
 
-Current milestone: Week 1 — W1-01 완료. 수동 기준선 측정은 미실행.
+Current milestone: Week 1 — W1-02 완료. 수동 기준선 측정은 미실행.
+
+## 2026-12-10 · W1-02 Python 기반과 기본 CI
+
+- `apps/api`에 Python 3.12 uv 프로젝트와 `uv.lock`을 추가했다. FastAPI `GET /healthz`는 HTTP 200과 `{"status":"ok"}`를 반환한다. `GAMEOPS_APP_NAME`은 OpenAPI 제목을 설정하며 기본값은 `GameOps AI`다. 실행·설정 명령은 [README](../README.md#로컬-실행)에 기록했다.
+- GitHub Actions는 push와 pull request에서 락파일 기준 설치, Ruff 린트와 포맷 검사, strict mypy, pytest를 실행하도록 구성했다. `/readyz`는 DB가 준비되는 W1-03에 추가한다.
+- 첫 pytest 실행에서 Starlette `TestClient`의 HTTPX 연동 폐기 예정 경고가 발생했다. HTTPX `ASGITransport`와 AnyIO pytest 플러그인으로 바꾼 후 세 테스트가 경고 없이 통과했다. [FastAPI 비동기 테스트 문서](https://fastapi.tiangolo.com/advanced/async-tests/)
+
+검증 환경은 macOS ARM64, CPython 3.12.14, uv 0.13.13이다.
+
+| 실행한 검증 | 관찰한 결과 |
+|---|---|
+| `uv sync --locked` | 락파일을 확인하고 설치 패키지 31개를 검사했다. |
+| `uv run --locked ruff check .` · `uv run --locked ruff format --check .` | 린트 통과, Python 파일 6개 포맷 일치. |
+| `uv run --locked mypy` | Python 파일 6개, 타입 오류 0건. |
+| `uv run --locked pytest` | 상태 응답, 제목 설정, 빈 제목 거부 테스트 3건 통과. |
+| 로컬 Uvicorn HTTP 스모크 | 루프백의 `/healthz`는 HTTP 200과 `{"status":"ok"}`를 반환했다. `--env-file`로 전달한 제목이 `/openapi.json`에 반영됐다. 두 응답을 확인한 뒤 서버를 종료했다. |
+| CI YAML 로컬 점검 | Ruby YAML 파서로 구문을 읽고 트리거, 작업 경로, 실행 명령을 확인했다. GitHub Actions의 원격 실행은 미확인이다. |
+| `git diff --check` | 공백 오류 0건. |
 
 ## 2026-12-10 · W1-01 게임 선정과 수동 기준선
 
