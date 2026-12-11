@@ -32,5 +32,37 @@ jobs:
         run: uv run --locked ruff format --check .
       - name: Check types
         run: uv run --locked mypy
-      - name: Run tests
-        run: uv run --locked pytest
+      - name: Run unit tests
+        run: uv run --locked pytest -m "not integration"
+      - name: Configure test database
+        run: |
+          postgres_user=gameops_ci
+          postgres_db=gameops_test
+          postgres_password="$(openssl rand -hex 24)"
+          test_database_url="postgresql+psycopg://${postgres_user}:${postgres_password}@127.0.0.1:5432/${postgres_db}"
+          printf '::add-mask::%s\n' "$postgres_password" "$test_database_url"
+          printf '%s\n' \
+            "POSTGRES_USER=$postgres_user" \
+            "POSTGRES_PASSWORD=$postgres_password" \
+            "POSTGRES_DB=$postgres_db" \
+            "TEST_DATABASE_URL=$test_database_url" >> "$GITHUB_ENV"
+      - name: Start test database
+        id: start-db
+        working-directory: .
+        run: docker compose up -d --wait --wait-timeout 60 db
+      - name: Check pgvector availability
+        working-directory: .
+        run: |
+          extension="$(docker compose exec -T db psql -X -tA -v ON_ERROR_STOP=1 \
+            -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+            -c "SELECT name FROM pg_available_extensions WHERE name = 'vector'")"
+          test "$extension" = vector
+      - name: Run PostgreSQL integration tests
+        run: |
+          : "${TEST_DATABASE_URL:?Missing test database URL}"
+          uv run --locked pytest -m integration
+          DATABASE_URL="$TEST_DATABASE_URL" uv run --locked alembic check
+      - name: Stop test database
+        if: ${{ always() && (steps.start-db.outcome == 'success' || steps.start-db.outcome == 'failure') }}
+        working-directory: .
+        run: docker compose down --volumes

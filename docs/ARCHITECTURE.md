@@ -70,11 +70,13 @@ gameops-ai/
 
 UTC storage and explicit display timezone. Normalize external IDs to strings when necessary. No unnecessary author identifiers. Source metadata and versioning allow retrieval and evaluation reproducibility.
 
+W1-03 uses synchronous SQLAlchemy and psycopg with PostgreSQL 17. The application owns one engine and pool and creates a new ORM session per unit of work. Write operations use `sessionmaker.begin()` for commit or rollback. The initial Alembic migration creates `games`, `reviews`, and `ingestion_runs`. Reviews use a composite unique constraint on `(game_id, external_review_id)` and an index on `(game_id, language, created_at)`. The ingestion history index is `(game_id, started_at)`. The pgvector image provides the extension for the Week 3 schema.
+
 ## 4. API contract (v1 proposals)
 | Method / path | Purpose |
 |---|---|
 | GET /healthz | liveness |
-| GET /readyz | DB readiness |
+| GET /readyz | DB connectivity via `SELECT 1` using application credentials (200 or 503) |
 | POST /api/v1/games | register game |
 | GET /api/v1/games | list games |
 | POST /api/v1/games/{id}/ingestions | bounded ingestion job |

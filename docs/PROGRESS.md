@@ -1,6 +1,28 @@
 # Progress log
 
-Current milestone: Week 1 — W1-02 완료. 수동 기준선 측정은 미실행.
+Current milestone: Week 1 — W1-03 구현 및 네이티브 PostgreSQL 검증 완료. Docker Compose 기동과 원격 CI는 미확인.
+
+## 2026-12-11 · W1-03 PostgreSQL 기반과 첫 마이그레이션
+
+- `compose.yaml`에 PostgreSQL 17 및 pgvector 이미지, 루프백 포트, `pg_isready` 헬스체크, `postgres_data` named volume을 구성했다. 접속 설정은 환경 변수로 제공하며, `vector` 확장 활성화는 벡터 스키마를 추가할 때 진행한다.
+- 기존 동기 FastAPI 라우트에 맞춰 SQLAlchemy 2.0과 psycopg 3의 동기 방식을 선택했다. 앱은 Engine과 커넥션 풀 한 개를 사용하고 작업별 Session을 연다. 쓰기는 `sessionmaker.begin()`의 성공 시 커밋하고 실패 시 롤백한다.
+- Alembic 초기 리비전 `d9b23b4c0d18`이 `games`, `reviews`, `ingestion_runs`를 생성한다. DB에서 게임 App ID와 `(game_id, external_review_id)` 중복을 막고, 게임·언어·작성 시각 및 게임·실행 시작 시각 조회용 인덱스를 추가했다.
+- `/readyz`는 앱 자격 증명으로 `SELECT 1`에 성공하면 200, DB 미설정 또는 연결 실패 시 503을 반환한다. 기존 `/healthz`의 응답 계약은 유지했다. CI는 기존 검사 이후 임시 Compose DB의 pgvector 가용성, 통합 테스트, `alembic check`를 실행하도록 구성했다.
+
+검증 환경은 Windows x64, CPython 3.12.16, uv 0.13.13, 네이티브 PostgreSQL 17.5다. PyPI 배포 파일을 내려받아 오프라인에서 uv로 의존성을 해석하고, 배포 메타데이터의 공식 주소 및 SHA-256을 락파일에 반영했다. 기존 패키지 버전을 유지했고 테스트 환경에 사용한 배포 파일의 해시를 대조했다.
+
+| 실행한 검증 | 관찰한 결과 |
+|---|---|
+| `uv lock --check --offline` · `uv sync --locked --offline` | 40개 패키지 락파일 검사와 로컬 동기화 통과. |
+| `ruff check .` · `ruff format --check .` · `mypy` | Ruff 검사 통과, Python 파일 13개 포맷 일치, 타입 검사 파일 11개 오류 0건. 포맷 검사는 읽기 전용으로 실행했다. |
+| `pytest -m "not integration"` | 기존 테스트 3건과 readiness 테스트 2건, 총 5건 통과. |
+| `alembic upgrade head` · `alembic current` · `alembic check` | 빈 테스트 DB에 `d9b23b4c0d18` 적용. 재실행 시 추가 변경이 없었고, `downgrade base` 후 재적용과 스키마 비교도 통과했다. |
+| `pytest -m integration` | 실제 PostgreSQL에서 6건 통과. FK, 고유 제약, 커밋·롤백과 `/readyz` 성공 응답을 확인했다. |
+| Uvicorn 및 PostgreSQL 재기동 스모크 | `/readyz`가 200 → DB 중단 시 503 → 재기동 후 200을 반환했다. DB 중단 중 `/healthz`는 200을 반환했고, 합성 행이 네이티브 DB 재기동 후에도 남아 있었다. |
+| `docker compose config --quiet` · `docker compose up -d --wait --wait-timeout 60 db` | 단독 Compose CLI 2.40.3의 설정 검사는 통과했다. 기동은 Windows Docker 엔진 파이프가 없어 실패했다. |
+| `git diff --check` | 공백 오류 0건. |
+
+남은 검증은 Docker에서의 실제 기동, `vector` 가용성, 컨테이너 재생성 시 named volume 영속성, GitHub Actions 원격 실행이다. 다음 구현 티켓은 W1-04 Steam 어댑터다.
 
 ## 2026-12-10 · W1-02 Python 기반과 기본 CI
 

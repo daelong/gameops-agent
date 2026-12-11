@@ -12,7 +12,7 @@ Steam 공개 리뷰와 패치 노트를 분석하고, 근거가 포함된 운영
 
 ## Status
 
-**Week 1 · W1-02.** FastAPI 서버의 `GET /healthz`와 기본 검증 도구를 로컬에서 실행할 수 있습니다. 검증 결과는 [진행 기록](docs/PROGRESS.md)에 있습니다.
+**Week 1 · W1-03.** PostgreSQL 개발 환경과 초기 스키마, FastAPI의 `GET /readyz`를 추가했습니다. 검증 결과는 [진행 기록](docs/PROGRESS.md)에 있습니다.
 
 ## 로컬 실행
 
@@ -29,15 +29,37 @@ uv run --locked uvicorn gameops.api.main:create_app --factory --host 127.0.0.1 -
 
 OpenAPI의 서비스 제목은 `GAMEOPS_APP_NAME`으로 설정할 수 있고, 기본값은 `GameOps AI`입니다. 환경 파일을 사용하려면 처음 한 번 저장소 루트의 `.env.example`을 `.env`로 복사한 후 값을 수정합니다. 저장소 루트에서 `uv run --project apps/api --locked --env-file .env uvicorn gameops.api.main:create_app --factory --host 127.0.0.1 --port 8000`으로 실행하면 `.env`가 로드됩니다.
 
+## PostgreSQL과 마이그레이션
+
+루트의 `.env`에 로컬 개발용 `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`를 설정합니다. `DATABASE_URL`은 같은 값으로 `postgresql+psycopg://<user>:<url-encoded-password>@127.0.0.1:5432/<database>` 형태를 사용합니다. 저장소 루트에서 DB를 기동하고 스키마를 적용합니다.
+
+```sh
+docker compose up -d --wait --wait-timeout 60 db
+uv run --project apps/api --locked --env-file .env alembic -c apps/api/alembic.ini upgrade head
+uv run --project apps/api --locked --env-file .env alembic -c apps/api/alembic.ini check
+uv run --project apps/api --locked --env-file .env uvicorn gameops.api.main:create_app --factory --host 127.0.0.1 --port 8000
+```
+
+`/readyz`는 앱 자격 증명으로 `SELECT 1`을 실행합니다. 성공 시 HTTP 200과 `{"status":"ready"}`, DB 미설정이나 접속 실패 시 HTTP 503과 `{"status":"not_ready"}`를 반환합니다. 마이그레이션 적용 여부는 Alembic으로 확인합니다. DB 없이 서버를 시작해 `/healthz`와 OpenAPI를 확인할 수 있습니다.
+
+PostgreSQL 17 이미지는 `vector` 확장을 설치할 수 있는 상태로 제공됩니다. 실제 확장 활성화는 벡터 스키마와 함께 추가할 예정입니다. `docker compose down`으로 컨테이너를 내린 후에도 `postgres_data` 볼륨에 있는 데이터는 보존됩니다. `docker compose down --volumes`는 그 볼륨도 삭제합니다.
+
 ## 로컬 검증
 
-`apps/api`에서 GitHub Actions와 같은 명령을 실행합니다.
+`apps/api`에서 기본 검사를 실행합니다.
 
 ```sh
 uv run --locked ruff check .
 uv run --locked ruff format --check .
 uv run --locked mypy
-uv run --locked pytest
+uv run --locked pytest -m "not integration"
+```
+
+통합 테스트는 Compose DB에 별도의 `gameops_test` 데이터베이스를 한 번 생성한 뒤 실행합니다. 루트 `.env`의 `TEST_DATABASE_URL`에는 위와 같은 형식으로 DB 이름을 `gameops_test`로 지정합니다. pytest가 이 테스트 DB에 Alembic을 적용하고 합성 데이터로 제약조건과 트랜잭션을 검사합니다. 아래 명령은 저장소 루트에서 실행합니다.
+
+```sh
+docker compose exec db sh -c 'createdb -U "$POSTGRES_USER" gameops_test'
+uv run --project apps/api --locked --env-file .env pytest -m integration
 ```
 
 ## Getting started with Codex

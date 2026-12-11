@@ -16,7 +16,7 @@
 ## Week 1 — Foundation & ingestion
 - [ ] W1-01 업무 분석 및 게임 선정, 수동 처리 baseline 측정 방법 기록.
 - [ ] W1-02 uv + Python 프로젝트, FastAPI health/readiness, env, Ruff/mypy/pytest, GitHub Actions 기본 CI.
-- [ ] W1-03 Docker Compose PostgreSQL(pgvector 가능 이미지), SQLAlchemy/Alembic, games/reviews/ingestion_runs 모델.
+- [ ] W1-03 Docker Compose PostgreSQL(pgvector 가능 이미지), SQLAlchemy/Alembic, games/reviews/ingestion_runs 모델. 구현과 네이티브 PostgreSQL 검증 완료. Compose 기동과 원격 CI 확인 대기.
 - [ ] W1-04 Steam adapter: 공식 API 계약, HTTPX, pagination, retry/timeout/rate limit/caps, normalize/upsert. fake fixture 우선.
 - [ ] W1-05 CLI 또는 API로 game 등록·수집·조회; 사용법 및 소량의 실제 스모크 테스트(가능할 때).
 **완료:** fresh clone에서 DB/서버 기동, 마이그레이션, 합성 fixture 수집과 재수집 시 중복 0, 실패 처리 테스트. API 접근이 가능하면 실제 리뷰 소량 수집 후 범위/시각 기록. 실패하면 mock 명시. 게임 하나와 언어 범위 확정.
